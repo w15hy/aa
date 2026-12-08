@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STAY — Alerta temprana de deserción estudiantil</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <div>
+          <h1>STAY</h1>
+          <p>Seguimiento y alerta temprana estudiantil</p>
+        </div>
+      </div>
+      <nav class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-tab="overview" onclick="showTab('overview', this)">Resumen</button>
+        <button class="nav-tab" data-tab="models" onclick="showTab('models', this)">Modelos y LOUO</button>
+        <button class="nav-tab" data-tab="upload" onclick="showTab('upload', this)">Evaluar archivo</button>
+        <button class="nav-tab" data-tab="students" onclick="showTab('students', this)">Estudiantes</button>
+        <button class="nav-tab" data-tab="simulator" onclick="showTab('simulator', this)">Simulador</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. RESUMEN -->
+    <section id="overview" class="panel-section active">
+      <div class="page-head">
+        <h2>Resumen de evaluación</h2>
+        <p id="reportMeta" class="muted">Cargando resultados del último entrenamiento...</p>
+      </div>
+
+      <div class="kpi-grid" id="kpiCards"></div>
+
+      <div class="two-col">
+        <article class="card">
+          <div class="card-head">
+            <h3>Curva ROC (conjunto de prueba 20 %)</h3>
+            <span class="caption">Separación en todos los puntos de corte</span>
+          </div>
+          <div class="chart-wrap"><canvas id="rocChart"></canvas></div>
+        </article>
+        <article class="card">
+          <div class="card-head">
+            <h3>Peso de las variables en el modelo</h3>
+            <span class="caption">Solo variables académicas y financieras</span>
+          </div>
+          <div class="chart-wrap"><canvas id="impChart"></canvas></div>
+        </article>
+      </div>
+
+      <div class="two-col">
+        <article class="card">
+          <div class="card-head">
+            <h3>Matriz de confusión</h3>
+            <span class="caption">Comparación con el umbral definido en validación</span>
+          </div>
+          <div class="table-wrap"><table id="cmTable"></table></div>
+        </article>
+        <article class="card">
+          <div class="card-head">
+            <h3>Distribución por nivel de riesgo</h3>
+            <span class="caption">Predichos, reales y tasa observada por grupo</span>
+          </div>
+          <div class="table-wrap"><table id="ladderTable"></table></div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-head">
+          <h3>Comparación contra líneas base simples (mismo conjunto de prueba)</h3>
+          <span class="caption">Contraste frente a la clase mayoritaria, una regla fija por promedio y un modelo lineal</span>
+        </div>
+        <div class="table-wrap"><table id="baselineTable"></table></div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3>Bases de datos usadas en el entrenamiento</h3>
+          <span class="caption">Normalizadas por percentiles dentro de cada institución</span>
+        </div>
+        <div class="table-wrap"><table id="dsTable"></table></div>
+        <div id="quarantineBox"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3>Límites y uso responsable</h3>
+          <span class="caption">Qué no hace STAY y cuándo se debe revisar con cautela</span>
+        </div>
+        <ul class="limits-list">
+          <li><strong>No es un sistema sancionatorio:</strong> una probabilidad alta sirve únicamente para priorizar apoyo de Bienestar; nunca debe usarse para negar cupos, becas o matrícula.</li>
+          <li><strong>No capta eventos súbitos fuera de los registros:</strong> calamidades familiares, problemas de salud o crisis económicas repentinas no aparecen en el promedio y generan falsos negativos.</li>
+          <li><strong>Requiere al menos calificaciones:</strong> si un archivo no trae promedio o notas, el sistema detiene la predicción en lugar de inventar puntajes.</li>
+          <li><strong>Universidades nuevas sin calibrar:</strong> al evaluar una institución nunca vista (LOUO), la precisión baja frente a una universidad ya calibrada; conviene recalibrar el umbral tras el primer semestre local.</li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- 2. MODELOS Y LOUO -->
+    <section id="models" class="panel-section">
+      <div class="page-head">
+        <h2>Comparativa de modelos y validación entre universidades</h2>
+        <p class="muted">Evaluación 5-fold en entrenamiento, prueba interna del 20 % y validación dejando una universidad completa por fuera (LOUO).</p>
+      </div>
+
+      <article class="card">
+        <div class="card-head">
+          <h3>Resultados por familia de modelos</h3>
+        </div>
+        <div class="table-wrap"><table id="lbTable"></table></div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3>Rendimiento sobre universidades no vistas (LOUO)</h3>
+          <span class="caption">Cada barra corresponde a una institución retirada por completo del entrenamiento</span>
+        </div>
+        <div class="chart-wrap"><canvas id="louoChart"></canvas></div>
+      </article>
+
+      <article class="card">
+        <div class="card-head row-between">
+          <div>
+            <h3>Detalle por universidad evaluada en LOUO</h3>
+            <span class="caption">Métricas, matriz, tabla de niveles, drift y muestra de estudiantes</span>
+          </div>
+          <select id="louoSelect" class="select-compact" onchange="renderSelectedLouo()"></select>
+        </div>
+        <div id="louoDetailContainer"></div>
+      </article>
+    </section>
+
+    <!-- 3. EVALUAR ARCHIVO -->
+    <section id="upload" class="panel-section">
+      <div class="page-head">
+        <h2>Evaluar un archivo nuevo</h2>
+        <p class="muted">Carga un archivo CSV o Excel de cualquier institución. Si incluye columna de deserción real, se muestran las métricas comparativas en esta misma vista.</p>
+      </div>
+
+      <article class="card">
+        <div id="dropzone" class="dropzone" onclick="document.getElementById('csvInput').click()">
+          <p class="drop-title">Haz clic para elegir un archivo o arrástralo aquí</p>
+          <p id="fileLabel" class="muted">Formatos admitidos: .csv, .xlsx, .xls</p>
+          <input id="csvInput" type="file" accept=".csv,.xlsx,.xls" hidden />
+        </div>
+        <div class="actions-bar">
+          <button class="btn-primary" onclick="uploadAndPredict()">Evaluar archivo</button>
+          <button id="btnDownloadCsv" class="btn-secondary" style="display:none;" onclick="window.location='/api/download_last_csv'">Descargar resultados (.csv)</button>
+          <span id="uploadStatus" class="status-text"></span>
+        </div>
+      </article>
+
+      <div id="csvResultContainer"></div>
+    </section>
+
+    <!-- 4. ESTUDIANTES -->
+    <section id="students" class="panel-section">
+      <div class="page-head">
+        <h2>Listado priorizado de estudiantes</h2>
+        <p class="muted">Muestra del conjunto de prueba ordenada por probabilidad estimada, junto con el factor principal y la acción sugerida para Bienestar.</p>
+      </div>
+
+      <article class="card">
+        <div class="filter-bar">
+          <input id="xaiSearch" type="text" placeholder="Filtrar por ID o archivo..." oninput="renderXaiTable()" />
+          <select id="xaiTier" onchange="renderXaiTable()">
+            <option value="ALL">Todos los niveles</option>
+            <option value="CRÍTICO">Crítico</option>
+            <option value="ALTO">Alto</option>
+            <option value="MEDIO">Medio</option>
+            <option value="BAJO">Bajo</option>
+          </select>
+        </div>
+        <div class="table-wrap"><table id="xaiTable"></table></div>
+      </article>
+    </section>
+
+    <!-- 5. SIMULADOR -->
+    <section id="simulator" class="panel-section">
+      <div class="page-head">
+        <h2>Simulador individual de escenarios</h2>
+        <p class="muted">Ajusta las variables normalizadas (0.00 = mínimo de la cohorte, 1.00 = máximo) para ver cómo cambia el riesgo estimado con el ensamble entrenado.</p>
+      </div>
+
+      <div class="sim-layout">
+        <article class="card">
+          <div class="card-head row-between">
+            <h3>Variables del estudiante</h3>
+            <div class="preset-group">
+              <button class="btn-secondary btn-sm" onclick="applyPreset('riesgo')">Ejemplo en riesgo</button>
+              <button class="btn-secondary btn-sm" onclick="applyPreset('estable')">Ejemplo estable</button>
+            </div>
+          </div>
+
+          <div class="sim-grid">
+            <div class="field">
+              <label>Promedio académico (percentil) <strong id="v_gpa">0.25</strong></label>
+              <input id="s_gpa" type="range" min="0" max="1" step="0.01" value="0.25" oninput="v_gpa.textContent=Number(this.value).toFixed(2)" />
+            </div>
+            <div class="field">
+              <label>Tasa de aprobación <strong id="v_app">0.35</strong></label>
+              <input id="s_app" type="range" min="0" max="1" step="0.01" value="0.35" oninput="v_app.textContent=Number(this.value).toFixed(2)" />
+            </div>
+            <div class="field">
+              <label>Asistencia / presencia <strong id="v_att">0.40</strong></label>
+              <input id="s_att" type="range" min="0" max="1" step="0.01" value="0.40" oninput="v_att.textContent=Number(this.value).toFixed(2)" />
+            </div>
+            <div class="field">
+              <label>Actividad en plataforma <strong id="v_eng">0.30</strong></label>
+              <input id="s_eng" type="range" min="0" max="1" step="0.01" value="0.30" oninput="v_eng.textContent=Number(this.value).toFixed(2)" />
+            </div>
+            <div class="field">
+              <label>Estrés o retrasos <strong id="v_str">0.80</strong></label>
+              <input id="s_str" type="range" min="0" max="1" step="0.01" value="0.80" oninput="v_str.textContent=Number(this.value).toFixed(2)" />
+            </div>
+            <div class="field">
+              <label>Materias reprobadas / alertas <strong id="v_war">0.70</strong></label>
+              <input id="s_war" type="range" min="0" max="1" step="0.01" value="0.70" oninput="v_war.textContent=Number(this.value).toFixed(2)" />
+            </div>
+            <div class="field">
+              <label>Deuda o mora institucional</label>
+              <select id="s_deb"><option value="0">No</option><option value="1" selected>Sí</option></select>
+            </div>
+            <div class="field">
+              <label>Matrícula al día</label>
+              <select id="s_fee"><option value="1">Sí</option><option value="0" selected>No</option></select>
+            </div>
+            <div class="field">
+              <label>Beca o apoyo financiero</label>
+              <select id="s_sch"><option value="0" selected>No</option><option value="1">Sí</option></select>
+            </div>
+          </div>
+
+          <div class="actions-bar">
+            <button class="btn-primary" onclick="runSim()">Calcular riesgo</button>
+          </div>
+        </article>
+
+        <article class="card sim-output" id="simResult">
+          <h3>Resultado</h3>
+          <p class="muted">Ajusta los valores y haz clic en Calcular riesgo.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>STAY — Proyecto académico de apoyo a Bienestar Universitario (uso orientativo con revisión humana).</span>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
